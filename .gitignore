@@ -1,0 +1,14 @@
+# 本地工作与临时产物
+.workbuddy/
+_prev/
+art_src/
+dist/
+tools/
+*.bak-*
+*.zip
+_*.html
+_*.png
+_*.dom
+*.log
+.DS_Store
+Thumbs.db
