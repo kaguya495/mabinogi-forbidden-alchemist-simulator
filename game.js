@@ -633,7 +633,7 @@ const state = {
   allyDmg: 0, allyRecent: [], allyTimer: 0,
   queue: [], skipWaterIdx: -1, sim: false, orbBoost: 0,
 };
-const fx = { particles: [], proj: [], rings: [], spikes: [], portals: [], blasts: [] };
+const fx = { particles: [], proj: [], rings: [], spikes: [], portals: [], blasts: [], hotStrikes: [] };
 function clearFx() { for (const k in fx) fx[k].length = 0; }
 /* static background pre-render */
 const bg = document.createElement("canvas");
@@ -925,23 +925,59 @@ function updateProj(dt) {
     }
   }
 }
+/* 蓝色旋涡水球（水炮弹体）：深蓝球体 + 旋转的 5 条白青色螺旋水流，类似技能图标 */
+function drawWaterOrb(x, y, r, spin) {
+  // 外圈水光晕
+  ctx.globalAlpha = 0.24;
+  pxEllipse(x, y, r + 5, r + 4, "#6fe6ff");
+  ctx.globalAlpha = 0.32;
+  pxEllipse(x, y, r + 2, r + 1.5, "#b8f4ff");
+  ctx.globalAlpha = 1;
+  // 深蓝球体底色（保留明显暗部让螺旋水流对比出来）
+  pxEllipse(x, y, r + 1, r, "#082742");
+  pxEllipse(x, y, r, r - 0.5, "#0f4478");
+  pxEllipse(x - 0.6, y - 0.8, r - 2, r - 2, "#145a96");
+  pxEllipse(x - 0.8, y - 1.2, r - 3.4, r - 3.4, "#1b6cb2");
+  // 旋转螺旋水流（5 条臂，白青相间）
+  const arms = 5;
+  for (let a = 0; a < arms; a++) {
+    const base = spin + a * Math.PI * 2 / arms;
+    for (let s = 1; s <= 16; s++) {
+      const f = s / 16;
+      const ang = base + f * 3.55;
+      const rr = (0.12 + 0.82 * f) * r;
+      const sx = x + Math.cos(ang) * rr, sy = y + Math.sin(ang) * rr * 0.96;
+      const sz = Math.max(1, Math.round(2.5 - f * 1.3));
+      const col = a % 2 === 0
+        ? (f < 0.46 ? "#f2ffff" : (f < 0.78 ? "#c2f6ff" : "#7fe3ff"))
+        : (f < 0.46 ? "#bff5ff" : (f < 0.78 ? "#6fe6ff" : "#3fb6ee"));
+      px(sx - sz / 2, sy - sz / 2, sz, sz, col);
+    }
+  }
+  // 球心小高光 + 左上反光点
+  pxEllipse(x - 1.5, y - 1.8, r * 0.2, r * 0.17, "#ffffff");
+  px(x - 3, y - 4, 1.5, 1.5, "#ffffff");
+}
 function drawProj() {
   for (const p of fx.proj) {
     const k = clamp(p.t / p.dur, 0, 1);
     if (p.type === "waterball") {
+      // 水炮：直线发射（无抛物线），弹体为类似图标的蓝色旋涡水球
       const x = p.x0 + (p.x1 - p.x0) * k;
-      const y = p.y0 + (p.y1 - p.y0) * k - Math.sin(k * Math.PI) * 10;
-      // 拖尾
-      ctx.globalAlpha = 0.35;
-      pxEllipse(x - 12, y + 2, 9, 4, "#3aa8d8");
-      pxEllipse(x - 7, y + 1, 7, 4, "#6fe6ff");
+      const y = p.y0 + (p.y1 - p.y0) * k;
+      const dx = p.x1 - p.x0, dy = p.y1 - p.y0, len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      // 末尾气泡拖尾（沿直线方向后退）
+      for (let b = 0; b < 5; b++) {
+        const back = 9 + b * 6.5;
+        const bx = x - ux * back + Math.sin(state.anim * 15 + b * 2.1) * 2.2;
+        const by = y - uy * back + Math.cos(state.anim * 12 + b * 1.7) * 2.2;
+        ctx.globalAlpha = 0.55 - b * 0.09;
+        pxEllipse(bx, by, Math.max(1.5, 4.2 - b * 0.6), Math.max(1.2, 3.7 - b * 0.55), b % 2 ? "#6fe6ff" : "#3aa8d8");
+        if (b < 2) pxEllipse(bx - 0.8, by - 0.8, 1.5 - b * 0.4, 1.1, "#e8fdff");
+      }
       ctx.globalAlpha = 1;
-      // 单颗水球
-      pxEllipse(x, y, 11, 10, "#1f5f99");
-      pxEllipse(x, y - 1, 10, 9, "#3aa8d8");
-      pxEllipse(x - 1, y - 2, 8, 7, "#6fe6ff");
-      pxEllipse(x - 2, y - 3, 5, 4, "#b8f4ff");
-      pxEllipse(x - 3, y - 4, 2, 2, "#ffffff");
+      drawWaterOrb(x, y, 10, state.anim * 10);
     } else if (p.type === "water") {
       const x = p.x0 + (p.x1 - p.x0) * k;
       const y = p.y0 + (p.y1 - p.y0) * k - Math.sin(k * Math.PI) * 6;
@@ -1020,6 +1056,62 @@ function drawSpikes() {
     }
   }
 }
+/* 高温爆发：直接命中目标的火焰特效（无弹道），一次施放 3 次 */
+function updateHotStrikes(dt) {
+  for (let i = fx.hotStrikes.length - 1; i >= 0; i--) {
+    const s = fx.hotStrikes[i];
+    const prev = s.t;
+    s.t += dt;
+    if (prev < 0 && s.t >= 0) {
+      addParticles(s.x, s.y, 16, ["#fff3b0", "#ffd166", "#ff8a3d", "#ff4d1a"], { speed: 125 + s.i * 25, life: 0.48, g: 70, up: 35, size: 2 });
+      addRing(s.x, s.y + 12, 26 + s.i * 5, s.i % 2 ? "#ff6b3d" : "#ffb347", 0.28);
+      state.shake = Math.max(state.shake, 3 + s.i);
+    }
+    if (s.t > s.dur) fx.hotStrikes.splice(i, 1);
+  }
+}
+function drawHotStrikes() {
+  for (const s of fx.hotStrikes) {
+    if (s.t < 0) continue;
+    const k = clamp(s.t / s.dur, 0, 1);
+    const burst = Math.sin(Math.min(1, k * 1.55) * Math.PI * 0.5);
+    const fade = 1 - clamp((k - 0.35) / 0.65, 0, 1);
+    if (fade <= 0) continue;
+    const H = (48 + s.i * 5) * burst;
+    const cx = s.x, by = s.y + 12;
+    ctx.globalAlpha = clamp(fade, 0, 1);
+    // 主火焰柱（由下往上白黄→橙→红，顶部收细并摆动）
+    const segs = 13;
+    for (let j = 0; j < segs; j++) {
+      const f = j / (segs - 1);
+      const yy = by - f * H;
+      const wob = Math.sin(state.anim * 24 + j * 1.35 + s.i * 1.7) * (1.5 + f * 4.5);
+      const w = Math.max(1, Math.round((11 - f * 8) * (0.65 + 0.35 * burst)));
+      const col = f < 0.24 ? "#fff6c0" : f < 0.48 ? "#ffd166" : f < 0.74 ? "#ff8a3d" : "#ff4d1a";
+      px(cx + wob - w / 2, yy - 4, w, 5, col);
+      if (w > 3) px(cx + wob - w / 2 + 1, yy - 3, Math.max(1, w - 3), 2, f < 0.5 ? "#ffffff" : "#ffe066");
+    }
+    // 两侧小火舌
+    for (const side of [-1, 1]) {
+      const h2 = H * (0.56 + 0.12 * Math.sin(s.i * 1.3 + side));
+      for (let j = 0; j < 6; j++) {
+        const f = j / 5;
+        const yy = by - f * h2;
+        const xx = cx + side * (6 + f * 5) + Math.sin(state.anim * 19 + j * 1.4 + side * 1.2 + s.i) * 2.2;
+        const w = Math.max(1, Math.round(5 - f * 3.4));
+        px(xx - w / 2, yy - 4, w, 4, f < 0.4 ? "#ffb347" : "#ff4d1a");
+      }
+    }
+    // 命中瞬间的白热闪光
+    if (k < 0.42) {
+      const fl = 1 - k / 0.42;
+      ctx.globalAlpha = clamp(fl * 0.9, 0, 1);
+      pxEllipse(cx, s.y, 12 + k * 16, 12 + k * 14, "#fff6c0");
+      pxEllipse(cx, s.y, 6 + k * 9, 7 + k * 9, "#ffffff");
+    }
+    ctx.globalAlpha = 1;
+  }
+}
 /* alchemy flask — 黄色爆炸，不再是绿色毒素 */
 function explodeFlask(p) {
   const ex = p.x1, ey = p.y1;
@@ -1081,28 +1173,118 @@ function updatePortals(dt) {
     if (p.t > p.dur) fx.portals.splice(i, 1);
   }
 }
+/* nightmare：地下钻出 4 个蛇头（每个带轻微旋转 / 摆动），使用后缩回地下 */
+const SNAKE_STYLES = [
+  { body: "#4a4560", mid: "#8a829e", light: "#d9def0", belly: "#f4f6ff", dark: "#201c2e", eye: "#b48cff" }, // 银紫
+  { body: "#8a5a12", mid: "#cf9420", light: "#ffe066", belly: "#fff0b8", dark: "#3d2506", eye: "#ff4d1a" }, // 金
+  { body: "#154a7a", mid: "#2f86d6", light: "#6fe6ff", belly: "#d7f8ff", dark: "#0a233a", eye: "#ffe066" }, // 蓝
+  { body: "#701820", mid: "#c9343f", light: "#ff6b5a", belly: "#ffc0a8", dark: "#36080c", eye: "#ffe066" }, // 红
+];
+function drawSnake(bx, by, H, rise, sway, style, idx, t) {
+  ctx.save();
+  // 只显示地面以上的部分，形成「从地下钻出」的效果
+  ctx.beginPath();
+  ctx.rect(0, 0, W, GROUND_Y + 4);
+  ctx.clip();
+  ctx.translate(bx, by + (1 - rise) * (H + 10));
+  ctx.rotate(sway);
+  const headH = 30;
+  const bodyTop = -(H - headH);
+  const segH = 5;
+  // 蛇颈 / 身体：一节节鳞片向上堆叠，带左右明暗与腹部浅色纹
+  for (let yy = 2; yy > bodyTop; yy -= segH) {
+    const f = clamp((-yy) / Math.max(1, H - headH), 0, 1);
+    const half = Math.round(5.2 + f * 1.6 + Math.sin(f * Math.PI) * 1.4);
+    const band = Math.round((-yy) / segH);
+    px(-half - 1, yy - segH, half * 2 + 2, segH, style.dark);
+    px(-half, yy - segH + 1, half * 2, segH - 1, style.mid);
+    px(-half, yy - segH + 1, 3, segH - 1, style.light);
+    px(half - 3, yy - segH + 1, 3, segH - 1, style.body);
+    px(-2, yy - segH + 1, 4, segH - 1, style.belly);
+    if (band % 2 === 0) px(-half, yy - segH + 1, half * 2, 2, style.body);
+    if (band % 2 === 1) {
+      px(half + 1, yy - segH + 2, 2, 2, style.light);
+      px(-half - 3, yy - segH + 2, 2, 2, style.light);
+    }
+  }
+  // 蛇头：宽颈兜 + 向上收尖的吻部
+  const hy = -(H - 14);
+  pxEllipse(0, bodyTop + 2, 7.5, 5.5, style.dark);
+  pxEllipse(0, bodyTop + 2, 6, 4, style.mid);
+  pxEllipse(0, hy + 4, 10.5, 12.5, style.dark);
+  pxEllipse(0, hy + 4, 8.8, 10.8, style.mid);
+  pxEllipse(-1.6, hy + 3.6, 6, 8.4, style.light);
+  // 吻部
+  pxEllipse(0, -(H - 5), 5.2, 6.2, style.dark);
+  pxEllipse(0, -(H - 5), 3.9, 4.9, style.mid);
+  pxEllipse(-0.8, -(H - 6), 2.4, 3.1, style.light);
+  px(-3, -(H - 4), 1.5, 1.5, style.dark);
+  px(2, -(H - 4), 1.5, 1.5, style.dark);
+  // 眉骨 + 发光竖瞳
+  px(-7, hy - 2, 5, 2, style.dark);
+  px(2, hy - 2, 5, 2, style.dark);
+  px(-7, hy - 1, 4, 3, style.eye);
+  px(3, hy - 1, 4, 3, style.eye);
+  px(-5.5, hy, 1.5, 2.2, "#2a0810");
+  px(4, hy, 1.5, 2.2, "#2a0810");
+  px(-6.5, hy - 1, 1.4, 1, "#ffffff");
+  px(3.5, hy - 1, 1.4, 1, "#ffffff");
+  // 嘴缝 + 尖牙
+  px(-4, hy + 10, 8, 1.5, style.dark);
+  px(-3, hy + 11, 1.5, 2.5, "#fff6d8");
+  px(2, hy + 11, 1.5, 2.5, "#fff6d8");
+  // 蛇信子（轻微吐信）
+  const tw = Math.sin(t * 8 + idx * 2.1);
+  if (tw > 0.45) {
+    px(-1, -(H - 1), 2, 5, "#ff4d6d");
+    px(-2.6, -(H - 3.4), 2, 2.4, "#ff4d6d");
+    px(0.6, -(H - 3.4), 2, 2.4, "#ff4d6d");
+  }
+  ctx.restore();
+}
 function drawPortals(t) {
+  const OFFS = [-56, -20, 18, 52];
+  const HS = [86, 96, 88, 82];
+  const ROTS = [-0.24, -0.07, 0.08, 0.22];
   for (const p of fx.portals) {
-    const pr = clamp(p.t / p.dur, 0, 1);
-    const r = Math.round(22 + 8 * Math.sin(pr * Math.PI));
-    ctx.globalAlpha = 0.8; pxEllipse(p.x, p.y, r + 7, (r + 7) * 0.38, "#5a1e78"); ctx.globalAlpha = 1;
-    pxEllipse(p.x, p.y, r, r * 0.34, "#1a0a2a");
-    pxEllipse(p.x, p.y, r - 5, (r - 5) * 0.28, "#4a1e6b");
-    for (let i = 0; i < 5; i++) { const a = t * 3 + i * 1.3; px(p.x + Math.cos(a) * r * 0.7, p.y + Math.sin(a) * r * 0.22, 2, 2, "#ff6b9d"); }
-    const rise = clamp((pr - 0.2) / 0.55, 0, 1);
-    if (rise > 0.02) {
-      const ease = 1 - Math.pow(1 - rise, 3), segs = 14;
-      for (let i = segs; i >= 0; i--) {
-        const f = i / segs, yy = p.y - f * 88 * ease, xx = p.x + Math.sin(f * 4.2 + t * 5) * 12 * f, w = Math.round(15 - f * 4);
-        px(xx - w / 2 - 1, yy - 4, w + 2, 7, "#1a0a2a");
-        px(xx - w / 2, yy - 3, w, 5, i % 2 ? "#5a2380" : "#6f2f9c");
-        px(xx - w / 2 + 1, yy - 2, 2, 2, "#a45fe0");
-      }
-      if (ease > 0.55) {
-        const hx = p.x + Math.sin(4.2 + t * 5) * 12, hy = p.y - 88 * ease;
-        px(hx - 11, hy - 10, 22, 14, "#1a0a2a"); px(hx - 9, hy - 8, 18, 10, "#6f2f9c");
-        px(hx - 7, hy - 5, 5, 4, "#ff6b9d"); px(hx + 3, hy - 5, 5, 4, "#ff6b9d");
-        px(hx - 2, hy + 4, 12, 5, "#3a1550"); px(hx + 2, hy + 8, 3, 6, "#ff8fc0");
+    const dur = p.dur;
+    const fadeOut = clamp((dur - p.t) / 0.28, 0, 1);
+    if (fadeOut <= 0) continue;
+    // 地面暗影与紫黑色裂隙
+    ctx.globalAlpha = 0.82 * fadeOut;
+    pxEllipse(p.x, p.y, 66, 16, "#140a24");
+    pxEllipse(p.x, p.y, 56, 12, "#24103a");
+    pxEllipse(p.x, p.y, 38, 7, "#4a1e6b");
+    ctx.globalAlpha = 1;
+    // 4 个地洞
+    for (let i = 0; i < 4; i++) {
+      const local = p.t - i * 0.05;
+      const rise0 = clamp(local / 0.7, 0, 1);
+      const hx = p.x + OFFS[i], hy = p.y + 2;
+      ctx.globalAlpha = 0.9 * fadeOut;
+      pxEllipse(hx, hy, 12 + rise0 * 3, 4.2 + rise0, "#07030f");
+      pxEllipse(hx, hy, 8 + rise0 * 2, 2.6 + rise0 * 0.5, "#3a1657");
+      ctx.globalAlpha = 1;
+    }
+    // 4 个蛇头依次钻出、轻微旋转/摆动，末尾缩回
+    for (let i = 0; i < 4; i++) {
+      const local = p.t - i * 0.05;
+      let rise = clamp(local / 0.7, 0, 1);
+      rise = 1 - Math.pow(1 - rise, 3);
+      const outStart = dur - 0.32;
+      if (p.t > outStart) rise *= clamp(1 - (p.t - outStart) / 0.32, 0, 1);
+      if (rise <= 0.012) continue;
+      const sway = ROTS[i] + Math.sin(t * 2.6 + i * 1.7) * 0.11;
+      drawSnake(p.x + OFFS[i], p.y + 2, HS[i], rise, sway, SNAKE_STYLES[i], i, t);
+      if (rise > 0.3) {
+        // 洞口碎屑
+        const pr = 1 - rise;
+        if (pr < 0.6) {
+          for (let q = 0; q < 3; q++) {
+            const a = t * 5 + q * 2.1 + i;
+            px(p.x + OFFS[i] + Math.cos(a) * (9 + q * 3), p.y - 1 + Math.sin(a) * 2, 2, 2, i % 2 ? "#a45fe0" : "#ff6b9d");
+          }
+        }
       }
     }
   }
@@ -1331,12 +1513,17 @@ function castFx(cur, dt) {
       fx.proj.push({ type: "waterball", t: 0, dur: 0.42, x0: mp.x, y0: mp.y, x1: BOSS_X + rand(-8, 8), y1: BOSS_CENTER.y + rand(-10, 10) });
     }
   } else if (s.k === "hot") {
-    // 高温爆发：施法末尾从炮口射出火球，命中后结算 3 段
-    if (!cur.fFlask && cur.t >= cast - 0.42) {
+    // 高温爆发：没有弹道，直接对目标身上连续触发 3 次火焰特效（3 次依次落下）
+    if (!cur.fFlask && cur.t >= Math.max(0, cast - 0.38)) {
       cur.fFlask = true;
-      const mp = heroPoint("water", "muzzle");
-      fx.proj.push({ type: "hot", t: 0, dur: Math.max(0.18, cast - cur.t), x0: mp.x, y0: mp.y, x1: BOSS_X + rand(-8, 8), y1: BOSS_CENTER.y + rand(-10, 10) });
-      addParticles(mp.x, mp.y, 8, ["#ffe066", "#ffb347", "#ff6b3d"], { speed: 70, life: 0.3, g: 60, up: 20, size: 2 });
+      const strikes = Math.max(1, CFG.hotHits || 3);
+      for (let i = 0; i < strikes; i++) {
+        fx.hotStrikes.push({
+          x: BOSS_X + rand(-12, 12),
+          y: BOSS_CENTER.y + rand(-10, 8),
+          t: -i * 0.11, dur: 0.38, i,
+        });
+      }
     }
   } else if (s.k === "spike") {
     if (!cur.fSpike && cur.t >= (isInstantStep(s) ? 0 : cast - 0.5)) {
@@ -1369,7 +1556,8 @@ function castFx(cur, dt) {
   } else if (s.k === "nightmare") {
     if (!cur.fPortal) {
       cur.fPortal = true;
-      fx.portals.push({ x: BOSS_X, y: GROUND_Y + 6, t: 0, dur: cast });
+      // 4 个蛇头依次从地下钻出，命中（cast）后稍作停留再缩回
+      fx.portals.push({ x: BOSS_X, y: GROUND_Y + 6, t: 0, dur: cast + 0.42 });
     }
   } else if (s.k === "golden") {
     if (!cur.fGolden) {
@@ -1647,7 +1835,7 @@ function update(dt) {
       if (b.hp <= 0) bossDown();
     }
   }
-  updateProj(dt); updateSpikes(dt); updateBlasts(dt); updatePortals(dt); updateFx(dt);
+  updateProj(dt); updateSpikes(dt); updateBlasts(dt); updatePortals(dt); updateHotStrikes(dt); updateFx(dt);
   const cutoff = state.time - 5;
   while (state.recent.length && state.recent[0].t < cutoff) state.recent.shift();
   while (state.allyRecent.length && state.allyRecent[0].t < cutoff) state.allyRecent.shift();
@@ -1668,6 +1856,7 @@ function drawScene(t) {
   drawHero(t);
   drawBoss(t);
   drawBlasts();
+  drawHotStrikes();
   drawSpikes();
   drawPortals(t);
   drawProj();
