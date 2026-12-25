@@ -1,4 +1,4 @@
-/* 炼金循环 · BOSS 模拟战 — 2D pixel auto-battle */
+/* 洛奇mabinogi国服禁忌炼金术士模拟器 — 2D pixel auto-battle */
 (() => {
 "use strict";
 
@@ -26,6 +26,14 @@ function cloneSecondApp() {
   };
   const holder = document.getElementById("dualWrap") || document.body;
   holder.appendChild(clone);
+  // cloneNode 只复制初始 HTML 属性，不复制当前 value / checked：先把第一套当前输入状态同步过去
+  for (const inp of src.querySelectorAll("input, select, textarea")) {
+    if (!inp.id) continue;
+    const dst = document.getElementById(inp.id + "_2");
+    if (!dst) continue;
+    if (inp.type === "checkbox" || inp.type === "radio") dst.checked = inp.checked;
+    else dst.value = inp.value;
+  }
   for (const k in preset) {
     const n = document.getElementById(k);
     if (n) n.value = preset[k];
@@ -40,7 +48,6 @@ function cloneSecondApp() {
     if (sub) sub.textContent = "第二套四维";
   }
 }
-cloneSecondApp();
 
 function bootSim(sfx) {
 const W = 480, H = 270;
@@ -93,9 +100,9 @@ const CFG = {
   customFamily: "normal", customSteps: [], customFullStart: false, customWaitMax: 3,   // 自建循环：某步冷却剩余 ≤ 该值（秒）→ 原地等待；> 该值跳过等下一轮；0 = 一律跳过
   combo: [0, 0.10, 0.22, 0.37, 0.57, 0.87],
   critMode: "random",
-  bonus: { swordTalent: true, embTalent: false, farm: 0.05, totem: 0.04, performEx: 0.098, dog: 0, tasha: 0.01, fourFire: 0.08, classDmg: 1.12, vip: 0.01, oil: 0.03, darkErg: 0.06 },
+  bonus: { swordTalent: true, embTalent: false, farm: 0.05, totem: 0.04, performEx: 0.098, dog: 0.03, tasha: 0.01, fourFire: 0.08, classDmg: 1.12, vip: 0.01, oil: 0.03, darkErg: 0.06 },
   crit: { base: 0.30, sword: 0.05, talent: 0.075, arcana: 0.12 },
-  critDmg: { base: 2.5, sword: 0.15, talent: 0.10, conflict: 0.07, farm: 0.15, totem: 0.05, r7: 0.89, pack: 0 },
+  critDmg: { base: 2.5, sword: 0.15, talent: 0.10, conflict: 0.07, farm: 0.15, totem: 0.05, r7: 0.89, pack: 0.05 },
   iden: { wpBig: 25, wp3a: 3, wp3b: 3, htBig: 25, ht3a: 0, ht3b: 0, fireBig: 10, fire3a: 0, fire3b: 0, fireDur: 15, rain: 25,
     fireMastery: 20, waterMastery: 20, windMastery: 20, earthMastery: 0, waterMystic: 0.1, fireMystic: 0.1, windMystic: 0.1, earthMystic: 0.1, cannonEff: 0.3, magicCircleWp: 0.09, magicCircleHt: 0.10 },
   relic: { spike: 10, alch: 10, nightmare: 10 },
@@ -2436,7 +2443,7 @@ function syncCfgFromUI() {
   const b = CFG.bonus, cr = CFG.crit, cd = CFG.critDmg;
   b.swordTalent = true; b.embTalent = cfgDom.bnEmb.checked;
   b.farm = readNum("bnFarm", 5) / 100; b.totem = readNum("bnTotem", 4) / 100;
-  b.performEx = CFG.ally.performOn ? CFG.perform * 0.10 : 0; b.dog = readNum("bnDog", 0) / 100;
+  b.performEx = CFG.ally.performOn ? CFG.perform * 0.10 : 0; b.dog = readNum("bnDog", 3) / 100;
   b.tasha = readNum("bnTasha", 1) / 100; b.fourFire = 0.08;
   b.classDmg = readNum("bnClass", 112) / 100; b.vip = readNum("bnVip", 1) / 100;
   b.oil = readNum("bnOil", 3) / 100; b.darkErg = readNum("bnDark", 6) / 100;
@@ -2445,7 +2452,7 @@ function syncCfgFromUI() {
   cd.base = readNum("cdBase", 250) / 100; cd.sword = readNum("cdSword", 15) / 100;
   cd.talent = readNum("cdTalent", 10) / 100; cd.conflict = readNum("cdConflict", 7) / 100;
   cd.farm = readNum("cdFarm", 15) / 100; cd.totem = readNum("cdTotem", 5) / 100;
-  cd.r7 = readNum("cdR7", 89) / 100; cd.pack = readNum("cdPack", 0) / 100;
+  cd.r7 = readNum("cdR7", 89) / 100; cd.pack = readNum("cdPack", 5) / 100;
   CFG.critMode = cfgDom.critMode.value || "random";
   CFG.combo = [0, 1, 2, 3, 4, 5].map(k => clamp(readNum("cb" + k, 0), 0, 500) / 100);
   const idn = CFG.iden;
@@ -2480,7 +2487,7 @@ const PRESETS = {
     vals: {
       stFire: 2733, stWater: 2982, stWind: 2727, stEarth: 2737,
       perform: 70, pierceLv: 9,
-      bnEmb: false, cdPack: 0, bnDog: 0, gaiaPower: 5,
+      bnEmb: false, cdPack: 5, bnDog: 3, gaiaPower: 5,
       runeWp: 100, runeHt: 100, runeFire: 60,
       allyOn: false, allyPerform: false, warpToggle: false,
       allySound: 25, allyCircle: 10, allyWave: 40, allyPower: 15, allyHanged: 5, allyDps: 200000,
@@ -2639,8 +2646,6 @@ simInstances[sfx] = {
 }
 
 bootSim("");
-const app2 = document.getElementById("app2");
-if (app2 && app2.getAttribute && app2.getAttribute("data-dual") === "1") bootSim("_2");
 
 /* 中间「技能伤害提升率对比」：第二套相对第一套 */
 const fmtCmp = v => Math.round(v).toLocaleString("en-US");
@@ -2708,5 +2713,29 @@ window.setDualZoom = setDualZoom;
 document.querySelectorAll(".zoom-btn").forEach(b => {
   b.addEventListener("click", () => setDualZoom(b.dataset.zoom));
 });
-if (window.innerWidth < 2420) setDualZoom("fit");
+
+/* 对比功能：默认关闭（仅单窗口）；点击右上角按钮后懒创建第二套窗口、中间对比栏与缩放工具条 */
+let compareOn = false;
+function setCompare(on) {
+  compareOn = !!on;
+  document.body.classList.toggle("compare-on", compareOn);
+  const wrap = document.getElementById("dualWrap");
+  const btn = document.getElementById("compareToggle");
+  if (btn) btn.textContent = compareOn ? "✕ 关闭对比" : "⇄ 开启对比";
+  if (compareOn) {
+    let app2 = document.getElementById("app2");
+    if (!app2) {
+      cloneSecondApp();
+      app2 = document.getElementById("app2");
+      if (app2 && app2.getAttribute && app2.getAttribute("data-dual") === "1") bootSim("_2");
+    }
+    setDualZoom("fit");
+    refreshCompare();
+  } else if (wrap) {
+    wrap.style.zoom = "";
+  }
+}
+const compareToggle = document.getElementById("compareToggle");
+if (compareToggle) compareToggle.addEventListener("click", () => setCompare(!compareOn));
+window.setCompare = setCompare;
 })();

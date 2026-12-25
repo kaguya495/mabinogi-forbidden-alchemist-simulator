@@ -12,6 +12,10 @@
   --green: #9be564;
 }
 html, body { background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; }
+/* 隐藏数字输入框原生上下箭头，避免占用文字宽度导致数字显示不全 */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; text-align: right; font-variant-numeric: tabular-nums; }
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 body {
   min-height: 100vh;
   background-image:
@@ -212,8 +216,8 @@ body {
   padding: 3px 6px; background: #120d29; border: 1px solid #33285c; border-left: 3px solid var(--attr);
 }
 .stat-grid input[type=number] {
-  width: 72px; text-align: right; background: #0b081a; color: var(--attr);
-  border: 1px solid #3a2f68; padding: 2px 4px;
+  width: 78px; min-width: 78px; flex: 0 0 auto; text-align: right; background: #0b081a; color: var(--attr);
+  border: 1px solid #3a2f68; padding: 2px 5px;
   font-family: "Courier New", monospace; font-weight: 700; font-size: 12px;
 }
 .stat-grid .st-fire { --attr: #ff9a76; }
@@ -225,9 +229,9 @@ body {
 .speed-group { display: flex; }
 .speed-group .btn { padding: 6px 9px; margin-right: -2px; }
 .btn.spd.active { background: var(--gold); color: #2a1a00; border-color: #fff3b0; }
-.ctl { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 5px; }
+.ctl { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ctl input[type=number] {
-  width: 54px; background: #0f0b22; color: var(--gold); border: 2px solid var(--line);
+  width: 62px; min-width: 62px; flex: 0 0 auto; background: #0f0b22; color: var(--gold); border: 2px solid var(--line);
   padding: 4px 5px; font-family: "Courier New", monospace; font-weight: 700; font-size: 12px;
 }
 .ctl.chk { cursor: pointer; }
@@ -250,18 +254,18 @@ body {
 .cfg-box { background: var(--panel2); border: 2px solid var(--line); padding: 8px 10px 9px; box-shadow: 2px 2px 0 #0a0616; min-width: 0; }
 .cfg-box h3 { font-size: 12px; color: var(--gold); letter-spacing: 1px; margin-bottom: 6px; }
 .field-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 6px; }
-.field-row.nowrap { flex-wrap: nowrap; }
+.field-row.nowrap { flex-wrap: wrap; }
 .field-row.tight { gap: 4px 4px; }
 .field-row.tight label { font-size: 10px; gap: 2px; }
-.field-row.small.tight input[type=number] { width: 34px; padding-left: 2px; padding-right: 2px; font-size: 10px; }
-.field-row input.inp-xs { width: 40px; text-align: center; }
-.field-row label { font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 4px; }
+.field-row.small.tight input[type=number] { width: 38px; min-width: 38px; padding-left: 2px; padding-right: 2px; font-size: 10px; }
+.field-row input.inp-xs { width: 46px; min-width: 46px; text-align: center; }
+.field-row label { font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 4px; white-space: nowrap; flex: 0 0 auto; }
 .field-row input[type=number] {
-  width: 62px; background: #0f0b22; color: var(--cyan); border: 2px solid var(--line);
-  padding: 3px 4px; font-family: "Courier New", monospace; font-weight: 700; font-size: 12px;
+  width: 68px; min-width: 68px; flex: 0 0 auto; background: #0f0b22; color: var(--cyan); border: 2px solid var(--line);
+  padding: 3px 5px; font-family: "Courier New", monospace; font-weight: 700; font-size: 12px;
 }
-.field-row input.inp-wide { width: 108px; color: var(--pink); }
-.field-row.small input[type=number] { width: 44px; font-size: 11px; }
+.field-row input.inp-wide { width: 122px; min-width: 122px; color: var(--pink); }
+.field-row.small input[type=number] { width: 68px; min-width: 68px; font-size: 11px; }
 .checks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
 .checks .chk { font-size: 11px; color: var(--text); display: flex; align-items: center; gap: 4px; cursor: pointer; }
 .checks input { accent-color: #ffd166; }
@@ -474,34 +478,50 @@ body {
   100% { transform: scale(1); }
 }
 
-/* ---------- 双方案并排 + 中间技能伤害提升率对比 ---------- */
+/* ---------- 右上角：开启 / 关闭对比 ---------- */
+.compare-toggle {
+  position: fixed; top: 12px; right: 14px; z-index: 1200;
+  padding: 7px 14px; font-weight: 800; letter-spacing: 1px;
+  background: #2a1f52; border: 2px solid var(--cyan); color: var(--cyan);
+  box-shadow: 3px 3px 0 #0a0616;
+}
+.compare-toggle:hover { background: #3b2d63; }
+body.compare-on .compare-toggle { border-color: var(--gold); color: var(--gold); }
+
+/* ---------- 双方案并排 + 中间技能伤害提升率对比（默认关闭，仅单窗口） ---------- */
 .dual-toolbar {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 8px 14px; margin-bottom: 10px;
+  display: none; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 8px 150px 8px 14px; margin-bottom: 10px;
   background: #1a1233; border: 2px solid var(--line); box-shadow: 3px 3px 0 #0a0616;
 }
+body.compare-on .dual-toolbar { display: flex; }
 .dt-title { font-weight: 800; color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
 .dt-hint { font-size: 12px; color: var(--dim); flex: 1; }
 .zoom-group { display: flex; gap: 6px; }
 .zoom-btn { padding: 4px 10px; font-size: 12px; }
 .zoom-btn.active { background: #3b2d63; color: #fff; border-color: var(--cyan); }
 
-#dualWrap {
+#dualWrap { display: block; }
+body.compare-on #dualWrap {
   display: flex; align-items: flex-start; gap: 16px;
   width: 2392px; transform-origin: top left;
 }
-#dualWrap #app, #dualWrap #app2 { flex: 0 0 1020px; width: 1020px; margin: 0; }
+body.compare-on #dualWrap #app, body.compare-on #dualWrap #app2 { flex: 0 0 1020px; width: 1020px; margin: 0; }
+#app2 { display: none; }
+body.compare-on #app2 { display: block; }
 #app2 .topbar .logo h1 { color: #b7f26a; }
 #app2 .topbar .badge { color: #b7f26a; border-color: #b7f26a; }
 #app2 .stage { border-color: #5f8a4a; }
 
 .compare-col {
+  display: none;
   flex: 0 0 320px; width: 320px; position: sticky; top: 8px;
   max-height: calc(100vh - 16px); overflow-y: auto;
   background: var(--panel); border: 3px solid var(--line);
   box-shadow: 0 0 0 3px #0a0616, 0 8px 0 4px rgba(0,0,0,.35);
   padding: 10px; color: var(--text);
 }
+body.compare-on .compare-col { display: block; }
 .cmp-head {
   display: flex; flex-direction: column; gap: 3px; padding-bottom: 8px; margin-bottom: 8px;
   border-bottom: 2px solid var(--line);
@@ -532,3 +552,15 @@ body {
 .compare-col::-webkit-scrollbar-track { background: #120c24; }
 .compare-col::-webkit-scrollbar-thumb { background: #4a3878; border: 1px solid #120c24; }
 .compare-col::-webkit-scrollbar-thumb:hover { background: #6b52a8; }
+
+/* 支持 field-sizing 的浏览器：数字输入框按内容自动伸展（不截断任意位数），最小宽度保持整齐 */
+@supports (field-sizing: content) {
+  input[type=number] { field-sizing: content; }
+  .stat-grid input[type=number] { width: auto; min-width: 78px; }
+  .ctl input[type=number] { width: auto; min-width: 62px; }
+  .field-row input[type=number] { width: auto; min-width: 68px; }
+  .field-row input.inp-wide { width: auto; min-width: 122px; }
+  .field-row input.inp-xs { width: auto; min-width: 46px; }
+  .field-row.small input[type=number] { width: auto; min-width: 68px; }
+  .field-row.small.tight input[type=number] { width: auto; min-width: 38px; }
+}

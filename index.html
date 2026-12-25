@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>炼金循环 · BOSS 模拟战</title>
+<title>洛奇mabinogi国服禁忌炼金术士模拟器</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<button class="btn compare-toggle" id="compareToggle" type="button" title="打开 / 关闭第二套窗口与技能伤害提升率对比">⇄ 开启对比</button>
 <div class="dual-toolbar" id="dualToolbar">
   <span class="dt-title">双方案对照</span>
   <span class="dt-hint">左侧＝第一套 · 右侧＝第二套（预设：第一套 火+240 / 水-240，风地一致）· 两套参数完全独立</span>
@@ -21,8 +22,8 @@
     <div class="logo">
       <span class="logo-mark">⚗</span>
       <div>
-        <h1>炼金循环 · BOSS 模拟战</h1>
-        <p class="sub">标准循环：螺旋爆裂 ×5 → 化学狂欢 → 水炮 ×8 → 化学狂欢 → 水炮 ×5（可在下方切换到螺旋爆裂凝聚循环）</p>
+        <h1>洛奇mabinogi国服禁忌炼金术士模拟器</h1>
+        <p class="sub">炼金循环 · BOSS 模拟战｜标准循环：螺旋爆裂 ×5 → 化学狂欢 → 水炮 ×8 → 化学狂欢 → 水炮 ×5（可在下方切换循环模式）</p>
       </div>
     </div>
     <div class="badge">2D PIXEL AUTO-BATTLE</div>
@@ -452,7 +453,7 @@
         <label>农场物% <input id="bnFarm" type="number" value="5" step="0.1"></label>
         <label>图腾% <input id="bnTotem" type="number" value="4" step="0.1"></label>
         <span class="calc-tag">演奏额外 = 演奏×10%：<b id="performExCalc">7.00%</b></span>
-        <label>犬灵% <input id="bnDog" type="number" value="0" step="0.1"></label>
+        <label>犬灵% <input id="bnDog" type="number" value="3" step="0.1"></label>
         <label>塔莎% <input id="bnTasha" type="number" value="1" step="0.1"></label>
         <span class="calc-tag">催化协同% 计算值：<b id="catalysisCalc">24.80%</b></span>
       </div>
@@ -485,7 +486,7 @@
         <label>农场物 <input id="cdFarm" type="number" value="15" step="1"></label>
         <label>图腾 <input id="cdTotem" type="number" value="5" step="1"></label>
         <label>R7 <input id="cdR7" type="number" value="89" step="1"></label>
-        <label>机械包 <input id="cdPack" type="number" value="0" step="1"></label>
+        <label>机械包 <input id="cdPack" type="number" value="5" step="1"></label>
       </div>
       <div class="field-row">
         <label>暴击模式
