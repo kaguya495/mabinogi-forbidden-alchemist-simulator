@@ -65,8 +65,8 @@ const BOSS_X = 356;
 const BOSS_CENTER = { x: BOSS_X, y: GROUND_Y - 52 };
 
 const CFG = {
-  // 水炮实测：每发 蓄力 0.67s + 后摇 0.13s = 0.8s（每发都需蓄力）；螺旋爆裂 = 瞬发 + 后摇 1.0s；化学狂欢 = 瞬间 + 后摇 1.2s
-  waterCharge: 0.67, waterRecover: 0.13, spikeCast: 1.0, alchCast: 1.2, nightmareCast: 1.2,
+  // 水炮实测：每发 蓄力 0.67s + 后摇 0.10s = 0.77s（每发都需蓄力）；螺旋爆裂 = 瞬发 + 后摇 1.0s；化学狂欢 = 瞬间 + 后摇 1.2s；召唤梦魇 = 瞬发 + 后摇 0.85s
+  waterCharge: 0.67, waterRecover: 0.10, spikeCast: 1.0, alchCast: 1.2, nightmareCast: 0.85,
   // 高温爆发：水炮页 S4 单段公式，每次施放 3 段，施法 1.6s，无冷却
   hotCast: 1.6, hotHits: 3,
   // 黄金时刻不再单独开关，作为「梦金瓶 / 瓶金梦」合体技能的一环：梦金瓶 = 梦魇→（金好则）黄金时刻→化学狂欢；瓶金梦 = 爆花→（金梦同好）黄金时刻→召唤梦魇
@@ -422,11 +422,11 @@ function expectedDmg(n, c) {
   if (CFG.critMode === "always") return c;
   return n + (c - n) * calc.O44;
 }
-// 瞬发技能：螺旋爆裂（不含凝聚）/ 化学狂欢 命中即结算，动作剩余时间只是后摇
+// 瞬发技能：螺旋爆裂（不含凝聚）/ 化学狂欢 / 召唤梦魇 命中即结算，动作剩余时间只是后摇
 function isInstantStep(step) {
-  return !!step && ((step.k === "spike" && !step.condense) || step.k === "alch");
+  return !!step && ((step.k === "spike" && !step.condense) || step.k === "alch" || step.k === "nightmare");
 }
-// 命中时点：瞬发技能 = 0；水炮 = 蓄力结束（0.67s，之后 0.13s 后摇）；其余 = 动作结束
+// 命中时点：瞬发技能 = 0；水炮 = 蓄力结束（0.67s，之后 0.10s 后摇）；其余 = 动作结束
 function hitAtOf(step) {
   if (!step) return 0;
   if (step.k === "water") return Math.min(step.cast, CFG.waterCharge);
@@ -533,7 +533,7 @@ function buildRotation() {
     const v = full >= 4 ? 4 : 2;
     push("alch", CFG.alchCast, v === 4 ? calc.alch4N : calc.alch2N, v === 4 ? calc.alch4C : calc.alch2C, v + "属", { nmSlot: !!nmSlot });
   };
-  // 水炮连发：每发 蓄力 0.67s + 后摇 0.13s = 0.8s（每发都重新蓄力）
+  // 水炮连发：每发 蓄力 0.67s + 后摇 0.10s = 0.77s（每发都重新蓄力）
   const pushWaterBurst = n => {
     for (let i = 0; i < n; i++) {
       const cast = CFG.waterCharge + CFG.waterRecover;
@@ -1248,7 +1248,9 @@ function drawPortals(t) {
   const ROTS = [-0.24, -0.07, 0.08, 0.22];
   for (const p of fx.portals) {
     const dur = p.dur;
-    const fadeOut = clamp((dur - p.t) / 0.28, 0, 1);
+    const riseDur = p.riseDur || 0.34;
+    const stagger = p.stagger === undefined ? 0.035 : p.stagger;
+    const fadeOut = clamp((dur - p.t) / 0.26, 0, 1);
     if (fadeOut <= 0) continue;
     // 地面暗影与紫黑色裂隙
     ctx.globalAlpha = 0.82 * fadeOut;
@@ -1258,8 +1260,8 @@ function drawPortals(t) {
     ctx.globalAlpha = 1;
     // 4 个地洞
     for (let i = 0; i < 4; i++) {
-      const local = p.t - i * 0.05;
-      const rise0 = clamp(local / 0.7, 0, 1);
+      const local = p.t - i * stagger;
+      const rise0 = clamp(local / riseDur, 0, 1);
       const hx = p.x + OFFS[i], hy = p.y + 2;
       ctx.globalAlpha = 0.9 * fadeOut;
       pxEllipse(hx, hy, 12 + rise0 * 3, 4.2 + rise0, "#07030f");
@@ -1268,11 +1270,11 @@ function drawPortals(t) {
     }
     // 4 个蛇头依次钻出、轻微旋转/摆动，末尾缩回
     for (let i = 0; i < 4; i++) {
-      const local = p.t - i * 0.05;
-      let rise = clamp(local / 0.7, 0, 1);
+      const local = p.t - i * stagger;
+      let rise = clamp(local / riseDur, 0, 1);
       rise = 1 - Math.pow(1 - rise, 3);
-      const outStart = dur - 0.32;
-      if (p.t > outStart) rise *= clamp(1 - (p.t - outStart) / 0.32, 0, 1);
+      const outStart = dur - 0.26;
+      if (p.t > outStart) rise *= clamp(1 - (p.t - outStart) / 0.26, 0, 1);
       if (rise <= 0.012) continue;
       const sway = ROTS[i] + Math.sin(t * 2.6 + i * 1.7) * 0.11;
       drawSnake(p.x + OFFS[i], p.y + 2, HS[i], rise, sway, SNAKE_STYLES[i], i, t);
@@ -1505,7 +1507,7 @@ function castFx(cur, dt) {
   if (state.sim) return;
   const s = cur.step, cast = s.cast;
   if (s.k === "water") {
-    // 每发都在蓄力结束时发射（蓄力 0.67s → 后摇 0.13s）
+    // 每发都在蓄力结束时发射（蓄力 0.67s → 后摇 0.10s）
     const fireAt = CFG.waterCharge;
     if (!cur.fShot && cur.t >= fireAt) {
       cur.fShot = true;
@@ -1556,8 +1558,8 @@ function castFx(cur, dt) {
   } else if (s.k === "nightmare") {
     if (!cur.fPortal) {
       cur.fPortal = true;
-      // 4 个蛇头依次从地下钻出，命中（cast）后稍作停留再缩回
-      fx.portals.push({ x: BOSS_X, y: GROUND_Y + 6, t: 0, dur: cast + 0.42 });
+      // 瞬发：立即从地下快速钻出 4 个蛇头，命中后稍作停留再缩回
+      fx.portals.push({ x: BOSS_X, y: GROUND_Y + 6, t: 0, dur: Math.max(0.8, cast + 0.36), riseDur: 0.34, stagger: 0.035 });
     }
   } else if (s.k === "golden") {
     if (!cur.fGolden) {
@@ -2229,7 +2231,7 @@ function updateSummary() {
   if (CFG.warpOn && warpExtraN > 0) rotDesc += "；时间扭曲开局：额外 " + warpExtraN + " 次" + (isCond ? "扭曲凝聚（伤害 = 正常伤害 × " + Math.round(CFG.warpCondenseMult * 100) + "%，普通凝聚为 × " + Math.round(CFG.condenseMult * 100) + "%）" : isInternal ? "螺旋爆裂·内化" : "螺旋爆裂") + "（仅前 40s，每次重置施放后该技能照常重新进入 " + COOL.spikeLock + "s 大冷却）";
   el.footnote.innerHTML = "<b>当前循环（" + modeName + "）：</b>" + rotDesc + "，共 <b>" + (state.rot.length - warpExtraN) + "</b> 步" + (warpExtraN ? " + 时间扭曲额外 <b>" + warpExtraN + "</b> 次" : "") + "，一轮 <b>" + t.toFixed(1) + " 秒</b>，单轮静态总伤 <b>" + fmt(d) + "</b>（静态值，未计梦魇/黄金时刻替换、时间扭曲额外次数与冷却等待）。<br><b>理论 DPS 口径：</b>用同一套战斗决策逻辑，暴击固定取期望值，静默模拟 <b>30 分钟</b>（" + THEORY_SIM_SEC + "s），自动计入梦魇替换、黄金时刻组合、少打 1 发水炮、组合卡轮转及冷却等待" + (CFG.ally.on ? "、圣歌队友输出与增益" : "") + "；模拟总伤 <b>" + fmt(sim.dmg) + "</b>" + (CFG.ally.on ? "，圣歌输出 <b>" + fmt(sim.allyDmg) + "</b>（" + fmt(sim.allyDps) + "/秒）" : "") + "，共 <b>" + sim.loops + "</b> 轮、击破 <b>" + sim.kills + "</b> 次；分段累计均伤（10 分 / 20 分 / 30 分）" + (CFG.ally.on ? "（角色+圣歌）" : "") + " = <b>" + fmt(sim.marks[600].teamDps) + "</b> / <b>" + fmt(sim.marks[1200].teamDps) + "</b> / <b>" + fmt(sim.marks[1800].teamDps) + "</b>" + (sim.firstKill ? "；首次击破 Boss 用时 <b>" + (() => { const q = Math.max(0, Math.floor(sim.firstKill.time)); return String(Math.floor(q / 60)).padStart(2, "0") + ":" + String(q % 60).padStart(2, "0"); })() + "</b>（" + sim.firstKill.time.toFixed(1) + "s），击杀时 DPS = 击杀时累计总伤 ÷ 用时 = <b>" + fmt(sim.firstKill.teamDps) + "</b>" : "；30 分钟内未击破 Boss，暂无击杀时 DPS") + "。与「当前 DPS」的区别：理论值无随机暴击、不受 BOSS 血量影响；当前 DPS 是实机累计伤害 ÷ 首次攻击起耗时，带随机暴击波动。";
   el.footnote.innerHTML += "<br><b>公式来源：</b>按「炼金计算器2026-12-13.xlsx › 水炮页」计算：四维融合 A17/B17/A18/B18 → 单次伤害；<b>水炮（普通才能）</b> = S1 ×（1+组合卡档位）×（1−基础保护 Y53=73.08%）× R44=3.91 × 增伤乘区，组合卡按水炮每发 / 高温爆发每段依次 1孔0% → 2孔10% → 3孔22% → 4孔37% → 5孔57% → 6孔87% 循环（共用同一孔位计数器）；循环总伤按 6 孔平均 35.5%（源表 U44）估算。<br><b>阿尔卡纳技能</b>（螺旋爆裂 / 化学狂欢 / 召唤梦魇）= 自身倍率部分用基础保护 X53 → 73.08% + 技能内高温/喷火部分用二次保护 X55 → 63.76%（二次保护再吃一次穿刺，故这部分等于<b>双倍穿刺</b>）；组合卡作用于独立水炮与高温爆发（每段独立轮转），不影响这些阿尔卡纳技能及阿尔卡纳内的水炮部分。";
-  el.footnote.innerHTML += "<br><b>说明：</b>水炮实测每发 <b>蓄力 " + CFG.waterCharge.toFixed(2) + "s + 后摇 " + CFG.waterRecover.toFixed(2) + "s = " + (CFG.waterCharge + CFG.waterRecover).toFixed(2) + "s</b>，每发都要重新蓄力（连发 n 发占 " + (CFG.waterCharge + CFG.waterRecover).toFixed(2) + "s×n）；螺旋爆裂为<b>瞬发 + 后摇 " + CFG.spikeCast.toFixed(1) + "s</b>（命中在动作开始即结算），化学狂欢为<b>瞬间 + 后摇 " + CFG.alchCast.toFixed(1) + "s</b>；以上时间均可调；穿刺等级（0~11级，每级5点，米耶尔穿刺抵抗2级=10点 → 生效穿刺=等级×5−10，如9级：45−10=35）、保护、海德拉固定/比例破保、破防组件、增伤均可改；召唤梦魇默认启用（无独立开关），施法 1.2s、冷却 " + nightmareCd() + "s，需 4 球全满；黄金时刻无独立开关，已并入合体技能，施法 0.3s、冷却 180s，瞬间充满 4 属性球（不造成伤害）。<b>梦金瓶</b>决策位（标准·凝聚·内化·水炮在首次化学狂欢处，内化·水炮2 / 内化·高温在每轮化学狂欢处，自建在合体图标步）以<b>召唤梦魇最高优先级（梦→金→瓶）</b>：①梦魇就绪且 4 球满 → 梦魇顶替本次化学狂欢；放完后若黄金时刻冷却好 → 接着插队「黄金时刻 → 化学狂欢（4属）」，本轮紧随其后的第一段水炮少打 1 发（循环条上该发变灰）；若黄金时刻没好 → 跳过黄金时刻与化学狂欢；②梦魇未就绪 → 正常化学狂欢。<b>瓶金梦</b>决策位（爆花循环，化学狂欢优先级更高，瓶→金→梦）：化学狂欢爆花优先照放，随后若黄金时刻与召唤梦魇同时就绪 → 插队「黄金时刻 → 召唤梦魇」。相应格显示金色「梦金瓶」/「瓶金梦」；米耶尔击破后以相同血量再次出现。";
+  el.footnote.innerHTML += "<br><b>说明：</b>水炮实测每发 <b>蓄力 " + CFG.waterCharge.toFixed(2) + "s + 后摇 " + CFG.waterRecover.toFixed(2) + "s = " + (CFG.waterCharge + CFG.waterRecover).toFixed(2) + "s</b>，每发都要重新蓄力（连发 n 发占 " + (CFG.waterCharge + CFG.waterRecover).toFixed(2) + "s×n）；螺旋爆裂为<b>瞬发 + 后摇 " + CFG.spikeCast.toFixed(1) + "s</b>（命中在动作开始即结算），化学狂欢为<b>瞬间 + 后摇 " + CFG.alchCast.toFixed(1) + "s</b>；以上时间均可调；穿刺等级（0~11级，每级5点，米耶尔穿刺抵抗2级=10点 → 生效穿刺=等级×5−10，如9级：45−10=35）、保护、海德拉固定/比例破保、破防组件、增伤均可改；召唤梦魇默认启用（无独立开关），瞬发 + 后摇 " + CFG.nightmareCast.toFixed(2) + "s、冷却 " + nightmareCd() + "s，需 4 球全满；黄金时刻无独立开关，已并入合体技能，施法 0.3s、冷却 180s，瞬间充满 4 属性球（不造成伤害）。<b>梦金瓶</b>决策位（标准·凝聚·内化·水炮在首次化学狂欢处，内化·水炮2 / 内化·高温在每轮化学狂欢处，自建在合体图标步）以<b>召唤梦魇最高优先级（梦→金→瓶）</b>：①梦魇就绪且 4 球满 → 梦魇顶替本次化学狂欢；放完后若黄金时刻冷却好 → 接着插队「黄金时刻 → 化学狂欢（4属）」，本轮紧随其后的第一段水炮少打 1 发（循环条上该发变灰）；若黄金时刻没好 → 跳过黄金时刻与化学狂欢；②梦魇未就绪 → 正常化学狂欢。<b>瓶金梦</b>决策位（爆花循环，化学狂欢优先级更高，瓶→金→梦）：化学狂欢爆花优先照放，随后若黄金时刻与召唤梦魇同时就绪 → 插队「黄金时刻 → 召唤梦魇」。相应格显示金色「梦金瓶」/「瓶金梦」；米耶尔击破后以相同血量再次出现。";
   if (isCustom) {
     el.footnote.innerHTML += "<br><b>自建循环：</b>按你编排的顺序循环执行（<b>同一技能可以分多段错开摆放</b>：点选某一段后再点技能池可插到它后面，也可拖动或用 ← / → 调整顺序）；<b>冷却只差一点点就原地等它</b>：自建编辑器上方「冷却等待 ≤」可填秒数（默认 3 秒，与内置循环的跳过阈值一致；0 = 不等待）：某步剩余冷却 ≤ 该值就原地等到冷却好再放（例如爆花 6s 冷却在 3 刺 + 2 水后只剩 0.2s，默认会等 0.2s 而不会被整步跳过），剩余冷却 > 该值或能量（满属性球）不够就跳过等下一轮，适用于全部技能（含螺旋爆裂冷却池 / 15s 大冷却 / 凝聚）。体系决定可用技能池，各体系的技能不可混搭。<b>内化体系与爆花体系的合体决策位</b>：单独「化学狂欢/爆花」只放自身（不参与决策）、单独「召唤梦魇」只放梦魇；普通/凝聚/内化体系用<b>「梦金瓶合体（决策位）」</b>（梦→金→瓶：梦魇最高优先级，就绪且4球满 → 梦魇顶替本次化学狂欢，放完后黄金时刻冷却好则接「黄金时刻 → 化学狂欢」并使本轮第一段水炮少打1发，黄金时刻没好则跳过黄金与化学；梦魇未就绪 → 正常化学狂欢）；爆花体系用<b>「瓶金梦合体（决策位）」</b>（瓶→金→梦：化学狂欢爆花优先照放，随后黄金时刻与召唤梦魇同时就绪则接「黄金时刻 → 召唤梦魇」）。<br><b>高温爆发：</b>按水炮页 S4：单段 = A17 × F21（高温总倍率）× (1+F44+I44) × (1+L42) × (1+L44) × (1+I54) × (1+L54)，每次施放 3 段（合计 S4×3）；施法 " + CFG.hotCast.toFixed(1) + "s、无冷却，不产生/消耗属性球；结算时按基础保护 Y53 减伤并乘增伤乘区，3 段各自独立走组合卡 1~6 孔轮转与暴击判定（长期均值即表格 V5 = S4×3×(1+U44)）。";
   }
@@ -2710,7 +2712,7 @@ el.waterCharge.addEventListener("change", () => {
   CFG.waterCharge = v; el.waterCharge.value = v.toFixed(2); resetAll();
 });
 el.waterRecover.addEventListener("change", () => {
-  let v = parseFloat(el.waterRecover.value); if (!isFinite(v)) v = 0.13;
+  let v = parseFloat(el.waterRecover.value); if (!isFinite(v)) v = 0.10;
   v = clamp(Math.round(v * 100) / 100, 0.01, 3);
   CFG.waterRecover = v; el.waterRecover.value = v.toFixed(2); resetAll();
 });
