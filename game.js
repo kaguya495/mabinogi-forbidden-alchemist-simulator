@@ -1,4 +1,4 @@
-/* 洛奇mabinogi国服禁忌炼金术士模拟器 — 2D pixel auto-battle */
+/* 洛奇mabinogi禁忌炼金术士模拟器 — 2D pixel auto-battle */
 (() => {
 "use strict";
 
