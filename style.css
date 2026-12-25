@@ -179,6 +179,14 @@ body {
 .rot-chip.golden-slot { --c: #ffe066; }
 .rot-chip.warp-x { --c: #b48cff; border-color: #b48cff; box-shadow: 1px 1px 0 #0a0616, inset 0 0 0 1px rgba(208,179,255,.5); }
 .rot-chip.warp-x small { color: #efe4ff; }
+/* 扭曲额外槽：主图标保留原技能，右上角叠加 1/4 大小（面积）的时间扭曲角标 */
+.chip-ico-wrap { position: relative; display: block; width: 26px; height: 26px; flex: 0 0 auto; z-index: 1; }
+.chip-ico-wrap .chip-ico { display: block; width: 26px; height: 26px; }
+.chip-ico-wrap .chip-warp {
+  position: absolute; top: -1px; right: -1px; width: 13px; height: 13px; z-index: 4;
+  image-rendering: pixelated; background: #0a0616;
+  box-shadow: 0 0 0 1px #0a0616, 0 0 0 2px #d0b3ff; pointer-events: none;
+}
 .rot-chip.skipped { opacity: .22; filter: grayscale(.8); }
 
 .bottom-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; border-top: 2px dashed #2a204c; padding-top: 10px; }

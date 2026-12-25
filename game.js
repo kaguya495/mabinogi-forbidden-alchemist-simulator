@@ -1965,11 +1965,15 @@ function buildRotStrip() {
     const goldenSlot = nmSlot;   // 黄金时刻随合体技能生效（梦金瓶 / 瓶金梦）
     const isBurstSlot = nmSlot && s.k === "burst";   // 瓶金梦决策位：爆花照放，之后插队「黄金时刻 → 召唤梦魇」
     d.className = "rot-chip" + (warpX ? " warp-x" : "") + (nmSlot || s.k === "nightmare" ? " dream" : "") + (goldenSlot ? " golden-slot" : "");
-    // 合体决策位统一用合体图标 combo（梦金瓶 / 瓶金梦）；时间扭曲额外槽用官方时间扭曲图标 warp
-    const ico = goldenSlot ? "combo" : (warpX ? "warp" : (s.k === "burst" ? "alch" : s.k));
+    // 合体决策位统一用合体图标 combo（梦金瓶 / 瓶金梦）；其余用技能自身图标
+    const ico = goldenSlot ? "combo" : (s.k === "burst" ? "alch" : s.k);
     d.style.setProperty("--c", goldenSlot ? SK.golden.chip : warpX ? SK.warp.chip : SK[s.k].chip);
     const label = goldenSlot ? (isBurstSlot ? "瓶金梦" : "梦金瓶") : meta;
-    d.innerHTML = '<div class="fill"></div><img class="chip-ico" src="icons/' + ico + '.png" alt=""><small>' + label + '</small>';
+    // 时间扭曲额外槽：保留原技能图标，仅在图标右上角叠加 1/4 大小的时间扭曲角标（不整图替换）
+    d.innerHTML = '<div class="fill"></div>'
+      + '<span class="chip-ico-wrap"><img class="chip-ico" src="icons/' + ico + '.png" alt="">'
+      + (warpX ? '<img class="chip-warp" src="icons/warp.png" alt="">' : '')
+      + '</span><small>' + label + '</small>';
     el.strip.appendChild(d);
     return d;
   });
