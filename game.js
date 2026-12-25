@@ -40,6 +40,12 @@ function cloneSecondApp() {
   }
   const badge = clone.querySelector(".topbar .badge");
   if (badge) badge.textContent = "第二套 · SIDE 2";
+  // 第二套不重复显示「开启/关闭对比」按钮（仅第一套页头保留）
+  const dupBtn = clone.querySelector("#compareToggle_2");
+  if (dupBtn) {
+    if (dupBtn.parentNode && dupBtn.parentNode.removeChild) dupBtn.parentNode.removeChild(dupBtn);
+    else if (dupBtn.remove) dupBtn.remove();
+  }
   const h3 = clone.querySelector("#statSet1_2");
   if (h3) {
     const title = clone.querySelector(".cfg-box h3");

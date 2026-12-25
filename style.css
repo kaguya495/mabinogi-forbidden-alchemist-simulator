@@ -27,7 +27,9 @@ body {
 
 /* ---------- top bar ---------- */
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.logo { display: flex; align-items: center; gap: 12px; }
+.logo { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo > div { min-width: 0; }
+.topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; margin-left: auto; }
 .logo-mark {
   width: 44px; height: 44px; display: grid; place-items: center; font-size: 24px;
   background: #241a4a; color: var(--cyan);
@@ -340,6 +342,7 @@ body {
 
 @media (max-width: 640px) {
   .badge { display: none; }
+  .compare-toggle { padding: 4px 9px; font-size: 11px; }
   .rot-chip { width: 34px; height: 38px; font-size: 13px; }
   .cast-hud { min-width: 180px; bottom: 6px; padding: 4px 8px; }
   .chip-v { font-size: 11px; }
@@ -478,10 +481,9 @@ body {
   100% { transform: scale(1); }
 }
 
-/* ---------- 右上角：开启 / 关闭对比 ---------- */
+/* ---------- 页头右侧：开启 / 关闭对比（位于黄字徽章右边，不固定浮层） ---------- */
 .compare-toggle {
-  position: fixed; top: 12px; right: 14px; z-index: 1200;
-  padding: 7px 14px; font-weight: 800; letter-spacing: 1px;
+  padding: 5px 12px; font-weight: 800; letter-spacing: 1px; white-space: nowrap;
   background: #2a1f52; border: 2px solid var(--cyan); color: var(--cyan);
   box-shadow: 3px 3px 0 #0a0616;
 }
@@ -491,7 +493,7 @@ body.compare-on .compare-toggle { border-color: var(--gold); color: var(--gold);
 /* ---------- 双方案并排 + 中间技能伤害提升率对比（默认关闭，仅单窗口） ---------- */
 .dual-toolbar {
   display: none; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 8px 150px 8px 14px; margin-bottom: 10px;
+  padding: 8px 14px; margin-bottom: 10px;
   background: #1a1233; border: 2px solid var(--line); box-shadow: 3px 3px 0 #0a0616;
 }
 body.compare-on .dual-toolbar { display: flex; }
