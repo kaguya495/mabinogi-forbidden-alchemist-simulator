@@ -67,8 +67,8 @@ const BOSS_CENTER = { x: BOSS_X, y: GROUND_Y - 52 };
 const CFG = {
   // 水炮实测：每发 蓄力 0.67s + 后摇 0.10s = 0.77s（每发都需蓄力）；螺旋爆裂 = 瞬发 + 后摇 1.0s；化学狂欢 = 瞬间 + 后摇 1.2s；召唤梦魇 = 瞬发 + 后摇 0.85s
   waterCharge: 0.67, waterRecover: 0.10, spikeCast: 1.0, alchCast: 1.2, nightmareCast: 0.85,
-  // 高温爆发：水炮页 S4 单段公式，每次施放 3 段，施法 1.6s，无冷却
-  hotCast: 1.6, hotHits: 3,
+  // 高温爆发：水炮页 S4 单段公式，每次施放 3 段；蓄力 0.14s + 后摇 1.28s = 1.42s（命中在蓄力结束 0.14s 结算），无冷却
+  hotCharge: 0.14, hotRecover: 1.28, hotCast: 1.42, hotHits: 3,
   // 黄金时刻不再单独开关，作为「梦金瓶 / 瓶金梦」合体技能的一环：梦金瓶 = 梦魇→（金好则）黄金时刻→化学狂欢；瓶金梦 = 爆花→（金梦同好）黄金时刻→召唤梦魇
   goldenCast: 0.3, goldenOn: true,
   rotMode: "normal", condenseCast: 1.2, condenseMult: 3.7, warpCondenseMult: 1.7, condenseCd: 15, tailWaterNormal: 5, tailWaterCondense: 6,
@@ -426,10 +426,11 @@ function expectedDmg(n, c) {
 function isInstantStep(step) {
   return !!step && ((step.k === "spike" && !step.condense) || step.k === "alch" || step.k === "nightmare");
 }
-// 命中时点：瞬发技能 = 0；水炮 = 蓄力结束（0.67s，之后 0.10s 后摇）；其余 = 动作结束
+// 命中时点：瞬发技能 = 0；水炮 = 蓄力结束（0.67s，之后 0.10s 后摇）；高温爆发 = 蓄力结束（0.14s，之后 1.28s 后摇）；其余 = 动作结束
 function hitAtOf(step) {
   if (!step) return 0;
   if (step.k === "water") return Math.min(step.cast, CFG.waterCharge);
+  if (step.k === "hot") return Math.min(step.cast, CFG.hotCharge);
   return isInstantStep(step) ? 0 : step.cast;
 }
 /* 自建循环：把用户编排的步骤序列展开成可执行步骤 */
@@ -446,7 +447,7 @@ function buildCustomRotation() {
       if (g.k === "water") {
         push("water", CFG.waterCharge + CFG.waterRecover, calc.waterN, calc.waterC, "", { firstInBurst: i === 0 });
       } else if (g.k === "hot") {
-        // 高温爆发：施法 1.6s、无冷却，每次 3 段（S4 单段 × 3），组合卡逐段轮转
+        // 高温爆发：蓄力 0.14s + 后摇 1.28s = 1.42s、无冷却，每次 3 段（S4 单段 × 3），组合卡逐段轮转；命中在蓄力结束 0.14s
         push("hot", CFG.hotCast, calc.hotN * CFG.hotHits, calc.hotC * CFG.hotHits, CFG.hotHits + "段", { hot: true });
       } else if (g.k === "spike" && g.condense) {
         push("spike", CFG.condenseCast, calc.spikeN * CFG.condenseMult, calc.spikeC * CFG.condenseMult, "凝聚", { condense: true });
@@ -763,7 +764,7 @@ function heroPoseKey() {
   if (!cur) return "idle";
   const k = cur.step.k, cast = cur.step.cast;
   if (k === "water") return "water";
-  if (k === "hot") return cur.t >= cast - 0.55 ? "water" : "idle";
+  if (k === "hot") return (cur.t >= Math.max(0, CFG.hotCharge - 0.08) && cur.t <= CFG.hotCharge + 0.28) ? "water" : "idle";
   if (k === "spike") return cur.t >= cast - 0.5 ? "spike" : "idle";
   if (k === "alch") return cur.t >= cast - 0.55 ? "alch" : "idle";
   return "idle";
@@ -1515,8 +1516,9 @@ function castFx(cur, dt) {
       fx.proj.push({ type: "waterball", t: 0, dur: 0.42, x0: mp.x, y0: mp.y, x1: BOSS_X + rand(-8, 8), y1: BOSS_CENTER.y + rand(-10, 10) });
     }
   } else if (s.k === "hot") {
-    // 高温爆发：没有弹道，直接对目标身上连续触发 3 次火焰特效（3 次依次落下）
-    if (!cur.fFlask && cur.t >= Math.max(0, cast - 0.38)) {
+    // 高温爆发：蓄力 0.14s 后直接命中目标（无弹道），后续 1.28s 为后摇；在蓄力末尾/命中前后连续触发 3 次火焰特效
+    const chargeAt = Math.min(cast, CFG.hotCharge);
+    if (!cur.fFlask && cur.t >= Math.max(0, chargeAt - 0.12)) {
       cur.fFlask = true;
       const strikes = Math.max(1, CFG.hotHits || 3);
       for (let i = 0; i < strikes; i++) {
@@ -2219,9 +2221,9 @@ function updateSummary() {
   } else if (isInternal) {
     rotDesc = "5×螺旋爆裂·内化水水火土(" + CFG.spikeCast.toFixed(1) + "s) → " + firstAlchDesc + " → " + waterDesc(8) + " → 化学狂欢·" + (alchVs[1] || "2属") + "(" + CFG.alchCast.toFixed(1) + "s) → " + waterDesc(5) + " → （接回开头）";
   } else if (isInternal2) {
-    rotDesc = "2×螺旋爆裂·内化水水火土(" + CFG.spikeCast.toFixed(1) + "s) → " + waterDesc(4) + " → 高温爆发(" + CFG.hotCast.toFixed(1) + "s) → " + firstAlchDesc + " →（接回开头）";
+    rotDesc = "2×螺旋爆裂·内化水水火土(" + CFG.spikeCast.toFixed(1) + "s) → " + waterDesc(4) + " → 高温爆发(" + CFG.hotCast.toFixed(2) + "s) → " + firstAlchDesc + " →（接回开头）";
   } else if (isInternalHot) {
-    rotDesc = "2×螺旋爆裂·内化水水风风(" + CFG.spikeCast.toFixed(1) + "s) → 3×高温爆发(" + CFG.hotCast.toFixed(1) + "s) → " + firstAlchDesc + " →（接回开头）";
+    rotDesc = "2×螺旋爆裂·内化水水风风(" + CFG.spikeCast.toFixed(1) + "s) → 3×高温爆发(" + CFG.hotCast.toFixed(2) + "s) → " + firstAlchDesc + " →（接回开头）";
   } else if (isBurst) {
     rotDesc = "爆花(" + CFG.burstCast.toFixed(1) + "s) → 3×螺旋爆裂 → " + waterDesc(2) + " → 爆花 → 3×螺旋爆裂 → " + waterDesc(2)
       + " → 爆花 → " + waterDesc(6) + " → 爆花 → 催化协同(" + CFG.catCast.toFixed(1) + "s) → " + waterDesc(5) + " → （接回第一套）";
@@ -2233,7 +2235,7 @@ function updateSummary() {
   el.footnote.innerHTML += "<br><b>公式来源：</b>按「炼金计算器2026-12-13.xlsx › 水炮页」计算：四维融合 A17/B17/A18/B18 → 单次伤害；<b>水炮（普通才能）</b> = S1 ×（1+组合卡档位）×（1−基础保护 Y53=73.08%）× R44=3.91 × 增伤乘区，组合卡按水炮每发 / 高温爆发每段依次 1孔0% → 2孔10% → 3孔22% → 4孔37% → 5孔57% → 6孔87% 循环（共用同一孔位计数器）；循环总伤按 6 孔平均 35.5%（源表 U44）估算。<br><b>阿尔卡纳技能</b>（螺旋爆裂 / 化学狂欢 / 召唤梦魇）= 自身倍率部分用基础保护 X53 → 73.08% + 技能内高温/喷火部分用二次保护 X55 → 63.76%（二次保护再吃一次穿刺，故这部分等于<b>双倍穿刺</b>）；组合卡作用于独立水炮与高温爆发（每段独立轮转），不影响这些阿尔卡纳技能及阿尔卡纳内的水炮部分。";
   el.footnote.innerHTML += "<br><b>说明：</b>水炮实测每发 <b>蓄力 " + CFG.waterCharge.toFixed(2) + "s + 后摇 " + CFG.waterRecover.toFixed(2) + "s = " + (CFG.waterCharge + CFG.waterRecover).toFixed(2) + "s</b>，每发都要重新蓄力（连发 n 发占 " + (CFG.waterCharge + CFG.waterRecover).toFixed(2) + "s×n）；螺旋爆裂为<b>瞬发 + 后摇 " + CFG.spikeCast.toFixed(1) + "s</b>（命中在动作开始即结算），化学狂欢为<b>瞬间 + 后摇 " + CFG.alchCast.toFixed(1) + "s</b>；以上时间均可调；穿刺等级（0~11级，每级5点，米耶尔穿刺抵抗2级=10点 → 生效穿刺=等级×5−10，如9级：45−10=35）、保护、海德拉固定/比例破保、破防组件、增伤均可改；召唤梦魇默认启用（无独立开关），瞬发 + 后摇 " + CFG.nightmareCast.toFixed(2) + "s、冷却 " + nightmareCd() + "s，需 4 球全满；黄金时刻无独立开关，已并入合体技能，施法 0.3s、冷却 180s，瞬间充满 4 属性球（不造成伤害）。<b>梦金瓶</b>决策位（标准·凝聚·内化·水炮在首次化学狂欢处，内化·水炮2 / 内化·高温在每轮化学狂欢处，自建在合体图标步）以<b>召唤梦魇最高优先级（梦→金→瓶）</b>：①梦魇就绪且 4 球满 → 梦魇顶替本次化学狂欢；放完后若黄金时刻冷却好 → 接着插队「黄金时刻 → 化学狂欢（4属）」，本轮紧随其后的第一段水炮少打 1 发（循环条上该发变灰）；若黄金时刻没好 → 跳过黄金时刻与化学狂欢；②梦魇未就绪 → 正常化学狂欢。<b>瓶金梦</b>决策位（爆花循环，化学狂欢优先级更高，瓶→金→梦）：化学狂欢爆花优先照放，随后若黄金时刻与召唤梦魇同时就绪 → 插队「黄金时刻 → 召唤梦魇」。相应格显示金色「梦金瓶」/「瓶金梦」；米耶尔击破后以相同血量再次出现。";
   if (isCustom) {
-    el.footnote.innerHTML += "<br><b>自建循环：</b>按你编排的顺序循环执行（<b>同一技能可以分多段错开摆放</b>：点选某一段后再点技能池可插到它后面，也可拖动或用 ← / → 调整顺序）；<b>冷却只差一点点就原地等它</b>：自建编辑器上方「冷却等待 ≤」可填秒数（默认 3 秒，与内置循环的跳过阈值一致；0 = 不等待）：某步剩余冷却 ≤ 该值就原地等到冷却好再放（例如爆花 6s 冷却在 3 刺 + 2 水后只剩 0.2s，默认会等 0.2s 而不会被整步跳过），剩余冷却 > 该值或能量（满属性球）不够就跳过等下一轮，适用于全部技能（含螺旋爆裂冷却池 / 15s 大冷却 / 凝聚）。体系决定可用技能池，各体系的技能不可混搭。<b>内化体系与爆花体系的合体决策位</b>：单独「化学狂欢/爆花」只放自身（不参与决策）、单独「召唤梦魇」只放梦魇；普通/凝聚/内化体系用<b>「梦金瓶合体（决策位）」</b>（梦→金→瓶：梦魇最高优先级，就绪且4球满 → 梦魇顶替本次化学狂欢，放完后黄金时刻冷却好则接「黄金时刻 → 化学狂欢」并使本轮第一段水炮少打1发，黄金时刻没好则跳过黄金与化学；梦魇未就绪 → 正常化学狂欢）；爆花体系用<b>「瓶金梦合体（决策位）」</b>（瓶→金→梦：化学狂欢爆花优先照放，随后黄金时刻与召唤梦魇同时就绪则接「黄金时刻 → 召唤梦魇」）。<br><b>高温爆发：</b>按水炮页 S4：单段 = A17 × F21（高温总倍率）× (1+F44+I44) × (1+L42) × (1+L44) × (1+I54) × (1+L54)，每次施放 3 段（合计 S4×3）；施法 " + CFG.hotCast.toFixed(1) + "s、无冷却，不产生/消耗属性球；结算时按基础保护 Y53 减伤并乘增伤乘区，3 段各自独立走组合卡 1~6 孔轮转与暴击判定（长期均值即表格 V5 = S4×3×(1+U44)）。";
+    el.footnote.innerHTML += "<br><b>自建循环：</b>按你编排的顺序循环执行（<b>同一技能可以分多段错开摆放</b>：点选某一段后再点技能池可插到它后面，也可拖动或用 ← / → 调整顺序）；<b>冷却只差一点点就原地等它</b>：自建编辑器上方「冷却等待 ≤」可填秒数（默认 3 秒，与内置循环的跳过阈值一致；0 = 不等待）：某步剩余冷却 ≤ 该值就原地等到冷却好再放（例如爆花 6s 冷却在 3 刺 + 2 水后只剩 0.2s，默认会等 0.2s 而不会被整步跳过），剩余冷却 > 该值或能量（满属性球）不够就跳过等下一轮，适用于全部技能（含螺旋爆裂冷却池 / 15s 大冷却 / 凝聚）。体系决定可用技能池，各体系的技能不可混搭。<b>内化体系与爆花体系的合体决策位</b>：单独「化学狂欢/爆花」只放自身（不参与决策）、单独「召唤梦魇」只放梦魇；普通/凝聚/内化体系用<b>「梦金瓶合体（决策位）」</b>（梦→金→瓶：梦魇最高优先级，就绪且4球满 → 梦魇顶替本次化学狂欢，放完后黄金时刻冷却好则接「黄金时刻 → 化学狂欢」并使本轮第一段水炮少打1发，黄金时刻没好则跳过黄金与化学；梦魇未就绪 → 正常化学狂欢）；爆花体系用<b>「瓶金梦合体（决策位）」</b>（瓶→金→梦：化学狂欢爆花优先照放，随后黄金时刻与召唤梦魇同时就绪则接「黄金时刻 → 召唤梦魇」）。<br><b>高温爆发：</b>按水炮页 S4：单段 = A17 × F21（高温总倍率）× (1+F44+I44) × (1+L42) × (1+L44) × (1+I54) × (1+L54)，每次施放 3 段（合计 S4×3）；蓄力 " + CFG.hotCharge.toFixed(2) + "s + 后摇 " + CFG.hotRecover.toFixed(2) + "s = " + CFG.hotCast.toFixed(2) + "s（命中在蓄力结束 " + CFG.hotCharge.toFixed(2) + "s 结算）、无冷却，不产生/消耗属性球；结算时按基础保护 Y53 减伤并乘增伤乘区，3 段各自独立走组合卡 1~6 孔轮转与暴击判定（长期均值即表格 V5 = S4×3×(1+U44)）。";
   }
   if (isBurst) {
     el.footnote.innerHTML += "<br><b>爆花循环：</b><b>化学狂欢爆花</b>消耗已满属性球，伤害按球数取 1~4 球 → S60/S61/S62/S63（400%/600%/800%/1000% 属性）；冷却 " + COOL.burstCd + "s（比化学狂欢少 2s）；丢出后 <b>" + CFG.burstBoostDur + "s</b>内使用阿尔卡纳技能（螺旋爆裂/化学狂欢/爆花/召唤梦魇），所有属性球额外 +" + CFG.burstBoostGain + "。<b>催化协同</b>施法 " + CFG.catCast.toFixed(1) + "s、冷却 " + COOL.catCd + "s，无伤害，纯回复属性：火 +" + CFG.catFire + "，水/风/地 各 +" + CFG.catOther + "。" + "本循环<b>满能量开打</b>（开局属性球满），爆花→3×螺旋爆裂 后属性球刚好回满；<b>循环末尾为催化协同 + 5×水炮，之后直接接回第一套（爆花 → 3×螺旋爆裂 → 2×水炮）</b>，第二轮起首段爆花因上一轮留下「40 多点地」只吃到 3 球，节奏稳定连贯。";
