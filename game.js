@@ -1931,7 +1931,7 @@ const el = {
   pauseBtn: $("pauseBtn"), resetBtn: $("resetBtn"), sumTime: $("sumTime"),
   customEditor: $("customEditor"), customFamilyLabel: $("customFamilyLabel"),
   customPool: $("customPool"), customSeq: $("customSeq"), customEmpty: $("customEmpty"),
-  customClear: $("customClear"), customStart: $("customStart"), customFullStart: $("customFullStart"), customWaitMax: $("customWaitMax"),
+  customClear: $("customClear"), customFullStart: $("customFullStart"), customWaitMax: $("customWaitMax"),
   sumDmg: $("sumDmg"), sumDps: $("sumDps"), sumDpsNow: $("sumDpsNow"), footnote: $("footnote"),
   sumDpsLabel: $("sumDpsLabel"), sumAlly: $("sumAlly"),
   sumDps20: $("sumDps20"), sumDps10: $("sumDps10"), sumDpsKill: $("sumDpsKill"),
@@ -2795,7 +2795,16 @@ function applyPreset(name) {
 }
 CFG_IDS.forEach(id => { if (cfgDom[id]) cfgDom[id].addEventListener("change", onCfgChange); });
 /* events + init */
-el.pauseBtn.addEventListener("click", () => { state.running = !state.running; el.pauseBtn.textContent = state.running ? "暂停" : "开始战斗"; });
+el.pauseBtn.addEventListener("click", () => {
+  // 自建模式：还没编排任何技能时不允许开打（统一用主「开始战斗」按钮，不再有独立按钮）
+  if (!state.running && CFG.rotMode === "custom" && !CFG.customSteps.length) {
+    popup(HERO_X + 22, GROUND_Y - 100, "先添加技能", "#ffd166", 16);
+    if (el.pauseBtn) el.pauseBtn.textContent = "开始战斗";
+    return;
+  }
+  state.running = !state.running;
+  el.pauseBtn.textContent = state.running ? "暂停" : "开始战斗";
+});
 qsa(".spd").forEach(btn => {
   btn.addEventListener("click", () => {
     state.speed = Number(btn.dataset.spd);
@@ -2843,7 +2852,7 @@ if (el.rotModeGroup) {
     b.addEventListener("click", () => setRotMode(b.getAttribute("data-rot")));
   }
 }
-/* 自建循环：体系切换 / 清空 / 开始战斗 / 开局满能量 */
+/* 自建循环：体系切换 / 清空 / 开局满能量（开始·暂停统一走主控制栏的 pauseBtn） */
 const customFamilySel = $("customFamilySel");
 if (customFamilySel) {
   customFamilySel.addEventListener("change", () => {
@@ -2859,12 +2868,6 @@ if (el.customClear) el.customClear.addEventListener("click", () => {
   customSel = -1;
   renderCustomEditor();
   resetAll();
-});
-if (el.customStart) el.customStart.addEventListener("click", () => {
-  if (!CFG.customSteps.length) { popup(HERO_X + 22, GROUND_Y - 100, "先添加技能", "#ffd166", 16); return; }
-  resetAll();
-  state.running = true;
-  if (el.pauseBtn) el.pauseBtn.textContent = "暂停";
 });
 if (el.customFullStart) el.customFullStart.addEventListener("change", () => {
   CFG.customFullStart = el.customFullStart.checked;
