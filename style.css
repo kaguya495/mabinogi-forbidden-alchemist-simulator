@@ -289,6 +289,7 @@ body {
 }
 .totals-bar span { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .totals-bar b { color: #fff0b0; font-family: "Courier New", monospace; font-size: 13px; text-shadow: 1px 1px 0 #0a0616; }
+.totals-bar span:last-child { grid-column: 1 / -1; justify-content: center; }
 .calc-tag { font-size: 11px; color: #c9b8ff; background: #0f0b22; border: 2px dashed var(--line); padding: 2px 6px; font-family: "Courier New", "Microsoft YaHei", monospace; }
 .calc-tag b { color: var(--cyan); font-weight: 800; }
 .derived { margin-top: 4px; font-size: 10.5px; line-height: 1.65; color: #c9b8ff; font-family: "Courier New", "Microsoft YaHei", monospace; border-top: 1px dashed #2a204c; padding-top: 5px; }
@@ -378,6 +379,7 @@ body {
 .mode-btn.m-internal2.on { color: #0a0616; background: #8bf0c0; border-color: #2a6b50; }
 .mode-btn.m-internalHot.on { color: #0a0616; background: #ff9d5c; border-color: #7a3b1e; }
 .mode-btn.m-burst.on    { color: #0a0616; background: #ffb066; border-color: #7a3b1e; }
+.mode-btn.m-burst2.on   { color: #0a0616; background: #ff85a8; border-color: #7a2a45; }
 .mode-btn.m-custom.on   { color: #0a0616; background: #c792ea; border-color: #4a2a6a; }
 /* ── 自建循环编辑器 ── */
 .custom-editor {
